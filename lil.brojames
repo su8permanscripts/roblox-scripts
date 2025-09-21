@@ -1,0 +1,291 @@
+--// StarterPlayerScripts > LocalScript
+-- Load Rayfield
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- Window Setup
+local Window = Rayfield:CreateWindow({
+   Name = "made by lil.brojames",
+   LoadingTitle = "Game Utilities",
+   LoadingSubtitle = "by lil.brojames",
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "MyGameHub",
+      FileName = "Config"
+   },
+   KeySystem = false,
+})
+
+-- Tabs
+local FlyTab = Window:CreateTab("Fly", 4483362458)
+local UtilsTab = Window:CreateTab("Utilities", 4483362458)
+local VisualTab = Window:CreateTab("Visuals", 4483362458)
+local PlayerTab = Window:CreateTab("Player", 4483362458)
+local MiscTab = Window:CreateTab("Misc", 4483362458)
+local CreditsTab = Window:CreateTab("Credits", 4483362458)
+
+---------------------------------------------------
+--// Variables
+---------------------------------------------------
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local runService = game:GetService("RunService")
+
+local flying, flySpeed = false, 50
+local infJumpEnabled = false
+local noclipEnabled, noclipConn = false, nil
+local walkSpeed, jumpPower = 16, 50
+local espEnabled, espObjects = false, {}
+local autoLoopEnabled = false
+
+---------------------------------------------------
+--// Functions
+---------------------------------------------------
+local function getChar()
+   return player.Character or player.CharacterAdded:Wait()
+end
+
+-- Fly
+local flyConnection
+local function setFly(state)
+   local char = getChar()
+   local hrp = char:WaitForChild("HumanoidRootPart")
+   flying = state
+   if flying then
+      local bodyVel = Instance.new("BodyVelocity")
+      bodyVel.MaxForce = Vector3.new(4000, 4000, 4000)
+      bodyVel.Velocity = Vector3.zero
+      bodyVel.Parent = hrp
+
+      flyConnection = runService.RenderStepped:Connect(function()
+         local moveDir = Vector3.zero
+         if UIS:IsKeyDown(Enum.KeyCode.W) then moveDir += workspace.CurrentCamera.CFrame.LookVector end
+         if UIS:IsKeyDown(Enum.KeyCode.S) then moveDir -= workspace.CurrentCamera.CFrame.LookVector end
+         if UIS:IsKeyDown(Enum.KeyCode.A) then moveDir -= workspace.CurrentCamera.CFrame.RightVector end
+         if UIS:IsKeyDown(Enum.KeyCode.D) then moveDir += workspace.CurrentCamera.CFrame.RightVector end
+         if UIS:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0,1,0) end
+         if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then moveDir -= Vector3.new(0,1,0) end
+         bodyVel.Velocity = moveDir * flySpeed
+      end)
+   else
+      if flyConnection then flyConnection:Disconnect() end
+      for _, v in pairs(hrp:GetChildren()) do
+         if v:IsA("BodyVelocity") then v:Destroy() end
+      end
+   end
+end
+
+-- Infinite Jump
+UIS.JumpRequest:Connect(function()
+   if infJumpEnabled then
+      local char = getChar()
+      char:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+   end
+end)
+
+-- Noclip
+local function setNoclip(state)
+   noclipEnabled = state
+   if noclipEnabled then
+      noclipConn = runService.Stepped:Connect(function()
+         for _, v in pairs(getChar():GetDescendants()) do
+            if v:IsA("BasePart") and v.CanCollide then
+               v.CanCollide = false
+            end
+         end
+      end)
+   else
+      if noclipConn then noclipConn:Disconnect() end
+   end
+end
+
+-- ESP
+local function createESP(plr)
+   if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+      local box = Instance.new("Highlight")
+      box.Parent = plr.Character
+      box.FillTransparency = 1
+      box.OutlineColor = Color3.fromRGB(0, 255, 0)
+      box.OutlineTransparency = 0
+      espObjects[plr] = box
+   end
+end
+
+local function toggleESP(state)
+   espEnabled = state
+   if espEnabled then
+      for _,plr in pairs(game.Players:GetPlayers()) do createESP(plr) end
+      game.Players.PlayerAdded:Connect(createESP)
+   else
+      for _,box in pairs(espObjects) do box:Destroy() end
+      espObjects = {}
+   end
+end
+
+-- Reapply utilities after respawn
+local function reapplyUtilities()
+   if flying then setFly(true) end
+   if infJumpEnabled then infJumpEnabled = true end
+   if noclipEnabled then setNoclip(true) end
+   if walkSpeed then getChar():FindFirstChildOfClass("Humanoid").WalkSpeed = walkSpeed end
+   if jumpPower then getChar():FindFirstChildOfClass("Humanoid").JumpPower = jumpPower end
+   if espEnabled then toggleESP(true) end
+end
+
+player.CharacterAdded:Connect(function()
+   if autoLoopEnabled then
+      task.wait(1)
+      reapplyUtilities()
+   end
+end)
+
+---------------------------------------------------
+--// GUI Controls (with notifications)
+---------------------------------------------------
+-- Fly
+FlyTab:CreateToggle({
+   Name = "Enable Fly",
+   CurrentValue = false,
+   Flag = "FlyToggle",
+   Callback = function(Value)
+      setFly(Value)
+      if Value then
+         Rayfield:Notify({Title = "✅ Made by lil.brojames", Content = "Fly enabled", Duration = 5, Image = "rbxassetid://7733658504"})
+      else
+         Rayfield:Notify({Title = "🚫 Made by lil.brojames", Content = "Fly disabled", Duration = 5, Image = "rbxassetid://7733770653"})
+      end
+   end,
+})
+
+FlyTab:CreateSlider({
+   Name = "Fly Speed",
+   Range = {10, 200},
+   Increment = 5,
+   Suffix = " speed",
+   CurrentValue = 50,
+   Flag = "FlySpeed",
+   Callback = function(Value) flySpeed = Value end,
+})
+
+-- Infinite Jump
+UtilsTab:CreateToggle({
+   Name = "Infinite Jump",
+   CurrentValue = false,
+   Flag = "InfJump",
+   Callback = function(Value)
+      infJumpEnabled = Value
+      Rayfield:Notify({Title = (Value and "✅ Made by lil.brojames" or "🚫 Made by lil.brojames"), Content = "Infinite Jump " .. (Value and "enabled" or "disabled"), Duration = 5, Image = (Value and "rbxassetid://7733658504" or "rbxassetid://7733770653")})
+   end,
+})
+
+-- Noclip
+UtilsTab:CreateToggle({
+   Name = "Noclip",
+   CurrentValue = false,
+   Flag = "Noclip",
+   Callback = function(Value)
+      setNoclip(Value)
+      Rayfield:Notify({Title = (Value and "✅ Made by lil.brojames" or "🚫 Made by lil.brojames"), Content = "Noclip " .. (Value and "enabled" or "disabled"), Duration = 5, Image = (Value and "rbxassetid://7733658504" or "rbxassetid://7733770653")})
+   end,
+})
+
+-- ESP
+VisualTab:CreateToggle({
+   Name = "ESP",
+   CurrentValue = false,
+   Flag = "ESP",
+   Callback = function(Value)
+      toggleESP(Value)
+      Rayfield:Notify({Title = (Value and "✅ Made by lil.brojames" or "🚫 Made by lil.brojames"), Content = "ESP " .. (Value and "enabled" or "disabled"), Duration = 5, Image = (Value and "rbxassetid://7733658504" or "rbxassetid://7733770653")})
+   end,
+})
+
+-- FOV
+VisualTab:CreateSlider({
+   Name = "Field of View",
+   Range = {50, 120},
+   Increment = 1,
+   Suffix = " FOV",
+   CurrentValue = 70,
+   Flag = "FOV",
+   Callback = function(Value) workspace.CurrentCamera.FieldOfView = Value end,
+})
+
+-- WalkSpeed
+PlayerTab:CreateSlider({
+   Name = "WalkSpeed",
+   Range = {16, 200},
+   Increment = 2,
+   Suffix = " speed",
+   CurrentValue = 16,
+   Flag = "WalkSpeed",
+   Callback = function(Value)
+      walkSpeed = Value
+      getChar():FindFirstChildOfClass("Humanoid").WalkSpeed = Value
+   end,
+})
+
+-- JumpPower
+PlayerTab:CreateSlider({
+   Name = "JumpPower",
+   Range = {50, 300},
+   Increment = 5,
+   Suffix = " jump",
+   CurrentValue = 50,
+   Flag = "JumpPower",
+   Callback = function(Value)
+      jumpPower = Value
+      getChar():FindFirstChildOfClass("Humanoid").JumpPower = Value
+   end,
+})
+
+-- Misc
+MiscTab:CreateButton({
+   Name = "Reset Character",
+   Callback = function()
+      player.Character:BreakJoints()
+      Rayfield:Notify({Title = "✅ Made by lil.brojames", Content = "Character reset", Duration = 5, Image = "rbxassetid://7733658504"})
+   end,
+})
+
+MiscTab:CreateButton({
+   Name = "Unload GUI",
+   Callback = function()
+      Rayfield:Notify({Title = "🚫 Made by lil.brojames", Content = "GUI unloaded", Duration = 5, Image = "rbxassetid://7733770653"})
+      Rayfield:Destroy()
+   end,
+})
+
+MiscTab:CreateToggle({
+   Name = "Loop Utilities After Death",
+   CurrentValue = false,
+   Flag = "LoopAfterDeath",
+   Callback = function(Value)
+      autoLoopEnabled = Value
+      Rayfield:Notify({Title = (Value and "✅ Made by lil.brojames" or "🚫 Made by lil.brojames"), Content = "Auto loop after death " .. (Value and "enabled" or "disabled"), Duration = 5, Image = (Value and "rbxassetid://7733658504" or "rbxassetid://7733770653")})
+   end,
+})
+
+-- Credits
+CreditsTab:CreateLabel("Made by lil.brojames")
+
+CreditsTab:CreateButton({
+   Name = "TikTok: lil.brojames",
+   Callback = function()
+      setclipboard("lil.brojames")
+      Rayfield:Notify({
+         Title = "✅ Made by lil.brojames",
+         Content = "TikTok username copied!\nPaste it into TikTok search.",
+         Duration = 6,
+         Image = "rbxassetid://7733658504",
+      })
+   end,
+})
+
+---------------------------------------------------
+--// GUI Toggle Key
+---------------------------------------------------
+UIS.InputBegan:Connect(function(input, gameProcessed)
+   if not gameProcessed and input.KeyCode == Enum.KeyCode.K then
+      Rayfield:Toggle()
+   end
+end)
